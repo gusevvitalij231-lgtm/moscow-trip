@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f2e9">
+  <meta name="description" content="Самостоятельная поездка в Москву на 3–5 дней: интерактивная карта, маршруты по часам, бесплатные места и бюджет.">
+  <title>Москва пешком — маршруты на 3–5 дней</title>
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="vendor/leaflet.js"></script>
+  <script defer src="places.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#plan">К маршрутам</a>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">✦</span> Москва пешком</a>
+      <nav aria-label="Разделы сайта">
+        <a href="#plan">Маршруты</a>
+        <a href="#budget">Бюджет</a>
+        <a href="#tips">Перед поездкой</a>
+      </nav>
+      <button class="share" type="button" id="share"><span aria-hidden="true">↗</span> Поделиться</button>
+    </div>
+  </header>
+
+  <main id="top" class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span aria-hidden="true"></span> Самостоятельная поездка · 3–5 дней</p>
+        <h1 id="hero-title">Москва<br><em>пешком.</em></h1>
+        <p class="hero-text">От Красной площади до космических павильонов. Выберите день, откройте карту и решите, где гулять, что посмотреть и где пообедать.</p>
+        <a class="primary" href="#plan">Открыть маршруты <span aria-hidden="true">↓</span></a>
+      </div>
+      <figure class="hero-image">
+        <img src="assets/kremlin.jpg" alt="Вид на Московский Кремль с Большого Каменного моста" width="1914" height="1254" fetchpriority="high">
+        <figcaption><span aria-hidden="true">⌖</span> Москва-река и Кремль</figcaption>
+      </figure>
+    </section>
+
+    <section id="plan" class="section" aria-labelledby="plan-title">
+      <div class="section-head">
+        <div><p class="eyebrow"><span aria-hidden="true"></span> План поездки</p><h2 id="plan-title">Выберите маршрут</h2></div>
+        <div class="trip-controls">
+          <div class="control"><span id="length-label">На сколько едете?</span><div class="segments" role="group" aria-labelledby="length-label" id="lengths"></div></div>
+          <label class="control">Дата начала <span class="optional">(по желанию)</span><input id="start-date" type="date" min="2020-01-01" max="2099-12-27"></label>
+        </div>
+      </div>
+      <noscript><p class="notice">Включите JavaScript в браузере, чтобы открыть карту, расписание и калькулятор.</p></noscript>
+      <div class="day-tabs" id="days" role="group" aria-label="Выбор дня поездки"></div>
+
+      <div class="planner">
+        <div class="map-card">
+          <div class="map-head">
+            <div><h3>Карта маршрута</h3><p id="map-count"></p></div>
+            <button type="button" class="outline" id="fit-map" aria-label="Показать весь выбранный маршрут"><span aria-hidden="true">⤢</span> Весь маршрут</button>
+          </div>
+          <div id="map" aria-label="Интерактивная карта с остановками выбранного дня"></div>
+          <div class="map-help"><span class="dash" aria-hidden="true"></span> Пунктир показывает порядок остановок. Точный путь доступен в карточках.</div>
+          <div class="map-filters">
+            <div id="filters" class="filters" role="group" aria-label="Слои карты"></div>
+            <label class="check"><input type="checkbox" id="free-map"> Только бесплатные</label>
+          </div>
+        </div>
+        <article class="route" id="route" aria-label="Расписание выбранного дня"></article>
+      </div>
+    </section>
+
+    <section id="budget" class="section budget" aria-labelledby="budget-title">
+      <div>
+        <p class="eyebrow"><span aria-hidden="true"></span> Еда, транспорт и билеты</p>
+        <h2 id="budget-title">Сколько взять с собой</h2>
+        <p>Оценка на одного взрослого. Еда — 900–1 600 ₽ в день: завтрак из магазина, обед в столовой и простой ужин.</p>
+        <p>Транспорт считаем по числу поездок в расписании. По «Тройке» до 1 января 2027 включительно — 75 ₽ за городскую поездку, с 2 января — 84 ₽. Для поездки без даты в расчёте 84 ₽. <a href="https://troika.transport.vtb.ru/tariffs" target="_blank" rel="noopener">Тарифы «Тройки» ↗</a></p>
+      </div>
+      <div class="budget-card">
+        <div class="budget-top"><span id="budget-label"></span><strong id="budget-total" aria-live="polite"></strong></div>
+        <dl id="budget-lines"></dl>
+        <div class="budget-options">
+          <label class="check"><input type="checkbox" id="paid-tickets" checked> Кремль, Третьяковка и космонавтика</label>
+          <label class="check"><input type="checkbox" id="hostel"> Добавить хостел на число ночей поездки</label>
+        </div>
+        <p id="budget-note"></p>
+        <p class="fine">Дорога до Москвы, залог за карту, дополнительные выставки и активности оплачиваются отдельно. Цены музеев и транспорта проверены 27 декабря 2026 года.</p>
+      </div>
+    </section>
+
+    <section id="tips" class="section" aria-labelledby="tips-title">
+      <p class="eyebrow"><span aria-hidden="true"></span> Перед поездкой</p>
+      <h2 id="tips-title">Что стоит знать</h2>
+      <div class="tips-grid">
+        <article><span aria-hidden="true">⌁</span><h3>Как двигаться по городу</h3><p>Пешие переходы даны ориентировочно. Прибавьте 10–15 минут к пересадкам в центре. В карточках открывается путь от предыдущей остановки; до первой точки можно проложить маршрут из приложения карт.</p><a href="https://mosmetro.ru/mobile-app-screens/tariffs" target="_blank" rel="noopener">Тарифы метро ↗</a></article>
+        <article><span aria-hidden="true">◈</span><h3>Где переночевать</h3><p>На койко-место заложите 1 000–1 800 ₽ за ночь. «Смоленка» находится возле Арбата, «Рус — Парк Культуры» удобен для дня у реки. Перед бронью уточните цену на даты, время заезда и тип комнаты.</p><a href="https://smolenka.org/" target="_blank" rel="noopener">«Смоленка» ↗</a> <a href="https://hostelsrus.ru/hostel/hostel-rus-park-kultury/" target="_blank" rel="noopener">«Рус — Парк Культуры» ↗</a></article>
+        <article><span aria-hidden="true">☂</span><h3>Погода и праздничные дни</h3><p>Зимой начинайте парк и смотровые до середины дня. В дождь съездите в Третьяковку или Музей космонавтики. В праздники сверяйте часы и входы на сайтах площадок. Кремль и музеи удобнее бронировать на нужное время.</p><a href="https://kreml.ru/ru/tickets" target="_blank" rel="noopener">Билеты в Кремль ↗</a></article>
+      </div>
+      <details class="credits">
+        <summary>Источники и фото</summary>
+        <p>Графики и цены: <a href="https://kreml.ru/ru/tickets" target="_blank" rel="noopener">Музеи Кремля</a>, <a href="https://www.tretyakovgallery.ru/for-visitors/museums/istoricheskoe-zdanie/" target="_blank" rel="noopener">Третьяковская галерея</a>, <a href="https://kosmo-museum.ru/static_pages/splanirovat-vizit" target="_blank" rel="noopener">Музей космонавтики</a>, <a href="https://www.mgomz.ru/ru/pages/contacts_kolomenskoe" target="_blank" rel="noopener">Музей-заповедник Коломенское</a> и ссылки в карточках. Суммы на еду и жильё даны для планирования. Обед в центре: <a href="https://www.grabli.ru/menu" target="_blank" rel="noopener">меню «Граблей»</a> и <a href="https://www.afisha.ru/msk/restaurant/mu-mu-31894/" target="_blank" rel="noopener">«Му-Му» в Климентовском переулке</a>.</p>
+        <p>Фото «<a href="https://commons.wikimedia.org/wiki/File:7168.1._Moscow_Kremlin.jpg" target="_blank" rel="noopener">Moscow Kremlin</a>», GAlexandrova, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. На сайте фотография показана с кадрированием.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer class="footer"><div class="wrap"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">✦</span> Москва пешком</a><a href="#top">Наверх ↑</a></div></footer>
+  <div id="announcement" class="toast" role="status" hidden></div>
+</body>
+</html>
