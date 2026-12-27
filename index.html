@@ -8,12 +8,15 @@
   <title>Москва пешком — маршруты на 3–5 дней</title>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="atlas.css">
+  <link rel="stylesheet" href="atlas.css?v=commute">
   <script defer src="vendor/leaflet.js"></script>
   <script defer src="places.js"></script>
   <script defer src="routes.js"></script>
   <script defer src="spots.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="food-reviews.js"></script>
+  <script defer src="daytrips.js"></script>
+  <script defer src="commute.js"></script>
+  <script defer src="app.js?v=commute"></script>
 </head>
 <body>
   <a class="skip" href="#plan">К маршрутам</a>
@@ -22,7 +25,7 @@
       <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">✦</span> Москва пешком</a>
       <nav aria-label="Разделы сайта">
         <a href="#plan">Маршруты</a>
-        <a href="#explore">Все маршруты</a>
+        <a href="#rail">Электрички</a>
         <a href="#food-map">Еда и магазины</a>
         <a href="#budget">Бюджет</a>
       </nav>
@@ -37,7 +40,7 @@
         <h1 id="hero-title">Москва<br><em>пешком.</em></h1>
         <p class="hero-text">От знакомых башен Кремля до тихих прудов и галерей у Яузы. Соберите поездку из прогулок, музеев и остановок на обед.</p>
         <div class="hero-actions"><a class="primary" href="#plan">Собрать поездку <span aria-hidden="true">↓</span></a><a href="#food-map">Где поесть ↗</a></div>
-        <div class="hero-stats"><span><strong id="route-count">12</strong> маршрутов</span><span><strong id="place-count">70+</strong> мест на карте</span><span><strong>3–5</strong> дней</span></div>
+        <div class="hero-stats"><span><strong id="route-count">18</strong> маршрутов</span><span><strong id="place-count">100+</strong> мест на карте</span><span><strong>до 23:00</strong> в Подсолнечной</span></div>
       </div>
       <div class="postcards" aria-label="Виды Москвы">
         <figure class="hero-image postcard-main"><img src="assets/kremlin.jpg" alt="Московский Кремль и набережная" fetchpriority="high"><figcaption>Кремль · Центр</figcaption></figure>
@@ -56,8 +59,35 @@
       </div>
       <noscript><p class="notice">Включите JavaScript в браузере, чтобы открыть карту, расписание и калькулятор.</p></noscript>
       <div id="themes" class="themes" role="group" aria-label="Сценарии поездки"></div>
-      <div class="day-heading"><div><h3>Дни поездки</h3><span>Любой день можно заменить маршрутом из каталога.</span></div><button class="outline" type="button" id="print-plan-button">Печать плана</button></div>
+      <div class="day-heading"><div><h3>Дни поездки</h3><span>Любой день можно заменить. <a href="#explore">Выбрать маршрут из каталога ↓</a></span></div><button class="outline" type="button" id="print-plan-button">Печать плана</button></div>
       <div class="day-tabs" id="days" role="group" aria-label="Выбор дня поездки"></div>
+      <section class="rail-card" id="rail" aria-labelledby="rail-title">
+        <div class="rail-head">
+          <div><p class="eyebrow">Пригородная электричка · <span id="commute-day"></span></p><h3 id="rail-title">Подсолнечная ↔ Ленинградский вокзал</h3><p>Каждый день начинайте и заканчивайте в Москве у «Комсомольской». На обратном рейсе проверьте остановку «Подсолнечная» и время прибытия до 23:00.</p></div>
+          <div class="rail-links"><a id="train-to" class="outline" target="_blank" rel="noopener">В Москву ↗</a><a id="train-back" class="outline" target="_blank" rel="noopener">Обратно ↗</a></div>
+        </div>
+        <div class="rail-timing">
+          <p>Выезжайте с последней точки к <strong id="train-latest"></strong></p>
+          <p>Будьте на Ленинградском к <strong id="train-vokzal"></strong></p>
+        </div>
+        <details class="rail-editor"><summary>Ввести время выбранной электрички</summary>
+          <form id="train-times" aria-label="Время выбранных поездов">
+            <label>Прибытие в Москву <input type="time" data-train-time="moscow"></label>
+            <label>Отправление обратно <input type="time" data-train-time="departure"></label>
+            <label>Прибытие в Подсолнечную <input type="time" data-train-time="home"></label>
+          </form>
+          <p>Эти отметки сохраняются в браузере отдельно для каждого дня. Для посадки заложено 20 минут.</p>
+        </details>
+        <p id="train-status" class="rail-status" aria-live="polite"></p>
+        <details class="rail-editor">
+          <summary>Примеры рейсов на 27 декабря 2026 года</summary>
+          <p>Это пример по опубликованному расписанию. На свою дату используйте кнопки «В Москву» и «Обратно». Некоторые поезда идут только до Крюкова или проходят Подсолнечную без остановки.</p>
+          <div class="rail-samples">
+            <div><h4>Подсолнечная → Ленинградский</h4><ul id="train-samples-out"></ul></div>
+            <div><h4>Ленинградский → Подсолнечная</h4><ul id="train-samples-back"></ul></div>
+          </div>
+        </details>
+      </section>
 
       <div class="planner">
         <div class="map-card">
@@ -68,9 +98,10 @@
           <div class="map-modes" role="group" aria-label="Охват карты">
             <button type="button" data-map-mode="day" aria-pressed="true">Выбранный день</button>
             <button type="button" data-map-mode="trip" aria-pressed="false">Вся поездка</button>
+            <button type="button" data-map-mode="reviews" aria-pressed="false">▶ По Брандту</button>
           </div>
           <div id="map" aria-label="Интерактивная карта с остановками"></div>
-          <div class="map-help" id="map-help"><span class="dash" aria-hidden="true"></span> Цифры показывают порядок остановок. Маленькие значки отмечают места рядом.</div>
+          <div class="map-help" id="map-help"><span class="dash" aria-hidden="true"></span> Цифры показывают порядок остановок. ↔ — вокзал. Синие линии схематично показывают дорогу до него.</div>
           <div class="map-filters">
             <div id="filters" class="filters" role="group" aria-label="Слои карты"></div>
             <label class="check"><input type="checkbox" id="free-map"> Только бесплатные</label>
@@ -90,7 +121,7 @@
 
     <section id="food-map" class="section eats" aria-labelledby="eat-title">
       <div class="eats-header">
-        <div><p class="eyebrow"><span aria-hidden="true"></span> Обеды, выпечка и продукты</p><h2 id="eat-title">Где поесть по пути</h2><p class="section-explainer">Адреса, станции метро и идеи, что взять. Суммы с ≈ даны для планирования и зависят от заказа.</p></div>
+        <div><p class="eyebrow"><span aria-hidden="true"></span> Обеды, выпечка и продукты</p><h2 id="eat-title">Где поесть по пути</h2><p class="section-explainer">Кафе, магазины и отдельные карточки из обзоров Макса Брандта. В карточках подписано, откуда взята цена: из выпуска, меню или обеденного предложения.</p></div>
         <div id="food-scope" class="segments" role="group" aria-label="Районы поиска еды">
           <button type="button" data-food-scope="day" aria-pressed="true">По маршруту</button>
           <button type="button" data-food-scope="all" aria-pressed="false">Все районы</button>
@@ -100,15 +131,21 @@
         <button type="button" class="filter" data-food-kind="all" aria-pressed="true">Все варианты</button>
         <button type="button" class="filter" data-food-kind="food" aria-pressed="false">Кафе и столовые</button>
         <button type="button" class="filter" data-food-kind="groceries" aria-pressed="false">Супермаркеты</button>
+        <button type="button" class="filter reviews-filter" data-food-kind="brandt" aria-pressed="false">▶ Макс Брандт</button>
       </div>
       <div class="eats-grid" id="eats-grid"></div>
+      <details class="review-archive" id="review-archive" hidden>
+        <summary>Закрытые места из выпусков</summary>
+        <p>Филиал Funky Food на Рочдельской, 15, стр. 1, закрылся. В выпуске 2025 года там фигурировали блюда по 250 ₽.</p>
+        <p id="closed-review-links"></p>
+      </details>
     </section>
 
     <section id="budget" class="section budget" aria-labelledby="budget-title">
       <div>
         <p class="eyebrow"><span aria-hidden="true"></span> Еда, транспорт и билеты</p>
         <h2 id="budget-title">Сколько взять с собой</h2>
-        <p>Оценка расходов на одного взрослого по маршрутам выбранных дней. В стоимость входят поездки по городу и питание в выбранном формате.</p>
+        <p>Оценка расходов на одного взрослого по выбранным дням. Две электрички на каждый день считаются отдельной строкой.</p>
         <p>Транспорт считаем по числу поездок в расписании. По «Тройке» до 1 января 2027 включительно — 75 ₽ за городскую поездку, с 2 января — 84 ₽. Для поездки без даты в расчёте 84 ₽. <a href="https://troika.transport.vtb.ru/tariffs" target="_blank" rel="noopener">Тарифы «Тройки» ↗</a></p>
       </div>
       <div class="budget-card">
@@ -117,10 +154,14 @@
         <div class="budget-options">
           <label class="meal-select">Расходы на питание за день <select id="meal-budget"><option value="thrifty">650–1 100 ₽ · магазин и столовая</option><option value="standard" selected>900–1 600 ₽ · обычный день</option><option value="relaxed">1 400–2 300 ₽ · кафе и ресторан</option></select></label>
           <label class="check"><input type="checkbox" id="paid-tickets" checked> Учитывать основные платные посещения</label>
+          <div class="fare-grid">
+            <label>Электричка в Москву, ₽ <input id="fare-out" type="number" min="0" max="9999" step="1" value="295" inputmode="numeric"></label>
+            <label>Электричка обратно, ₽ <input id="fare-back" type="number" min="0" max="9999" step="1" value="295" inputmode="numeric"></label>
+          </div>
           <label class="check"><input type="checkbox" id="hostel"> Добавить хостел на число ночей поездки</label>
         </div>
         <p id="budget-note"></p>
-        <p class="fine">Дорога до Москвы, залог за карту, дополнительные выставки и активности оплачиваются отдельно. Цены музеев и транспорта проверены 27 декабря 2026 года.</p>
+        <p class="fine">Вводите цену на свой рейс. Пример полного тарифа на 27 декабря 2026 года — 295 ₽ за обычную электричку и 460 ₽ за экспресс в одну сторону. Для льгот и других способов оплаты тариф может отличаться. <a href="https://mtppk.ru/passengers/calculator/" target="_blank" rel="noopener">Калькулятор МТППК ↗</a></p>
       </div>
     </section>
 

@@ -58,7 +58,7 @@ const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
 const currency = new Intl.NumberFormat("ru-RU");
 const coordinates = ({ lat, lng }) => [lat, lng];
 const moto = "https://yandex.ru/maps/?";
-const publicTransitStops = new Set(["afimall", "manor", "belMetro", "novoMetro", "komMetro"]);
+const publicTransitStops = new Set(["afimall", "manor", "belMetro", "novoMetro", "komMetro", ...publicTransitStopsForTrip]);
 const officialLinks = (url, label) => '<a href="' + url + '" target="_blank" rel="noopener">' + label + ' ↗</a>';
 
 function dateFor(index) {
@@ -79,6 +79,12 @@ function routeWarning(index) {
   if (day.id === "yards" && weekday === 1) return "У части галерей Винзавода выходной по понедельникам. Сверьте отдельные выставки.";
   const dayOfMonth = date.getUTCDate();
   const month = date.getUTCMonth();
+  if (day.id === "kuskovo" && weekday === 2 && dayOfMonth + 7 > new Date(Date.UTC(date.getUTCFullYear(), month + 1, 0)).getUTCDate()) {
+    return "В последний вторник месяца у усадьбы санитарный день. Проверьте режим и при необходимости выберите прогулку по лесопарку.";
+  }
+  if (day.id === "sber" && (weekday === 0 || weekday === 6)) {
+    return "На выходных перед поездкой уточните часы туристического центра и доступ в офисы. Уличный маршрут доступен отдельно.";
+  }
   if ((month === 11 && dayOfMonth === 31) || (month === 0 && dayOfMonth <= 8)) {
     if (day.id === "indoors" && (month === 11 || dayOfMonth === 1)) return "ГЭС-2 закрыт 31 декабря и 1 января. Выберите другой маршрут.";
     return "На новогодних каникулах у площадок бывает особый график. Проверьте билеты и входы.";
@@ -103,7 +109,7 @@ function stopsForDay(day = getDay()) {
   const timed = day.stops.map(([id], index) => ({ ...place(id), number: index + 1 }));
   const mainIds = new Set(timed.map(({ id }) => id));
   const nearby = day.bites.filter((id) => !mainIds.has(id)).map((id) => ({ ...place(id), number: null }));
-  return [...timed, ...nearby];
+  return [...timed, ...nearby, { ...place("railTerminal"), number: null }];
 }
 
 function pointLink({ lat, lng, address }) {
@@ -154,26 +160,25 @@ function renderCatalog() {
 
 function renderFood() {
   const grid = byId("eats-grid");
+  byId("review-archive").hidden = state.foodKind !== "brandt";
   const routePlaces = stopsForDay();
   const nearbyIds = new Set(routePlaces.map(({ id }) => id));
   const ids = state.foodScope === "day" ? [...new Set([...getDay().bites, ...routePlaces.map(({ id }) => id)])] : Object.keys(places);
-  const entries = ids.map(place).filter((entry) => {
-    const isMeal = entry.category === "food" || entry.category === "groceries";
-    return isMeal && (state.foodKind === "all" || entry.category === state.foodKind);
-  });
+  const entries = ids.map(place).filter((entry) => foodPoint(entry) &&
+    (state.foodKind === "all" || entry.category === state.foodKind));
   if (!entries.length) {
     grid.innerHTML = '<p class="notice">Для этого дня нет отобранных точек такого типа. Попробуйте «Все варианты» или «Все районы».</p>';
     return;
   }
   grid.innerHTML = entries.map((entry) => {
     const category = categories[entry.category];
-    const marker = map && nearbyIds.has(entry.id) ?
+    const marker = map && (nearbyIds.has(entry.id) || entry.category === "brandt") ?
       '<button class="map-jump" type="button" data-point="' + entry.id + '">На карте сайта ↑</button>' : "";
     const source = entry.source ? officialLinks(sources[entry.source], "Часы и детали") : "";
     return '<article class="eat-card"><div class="eat-label" style="--cat:' + category.color + '"><span aria-hidden="true">' + category.symbol +
       '</span>' + category.singular + '</div><h3>' + entry.name + '</h3><p class="eat-address">' + entry.address + ' · ' + entry.metro +
       '</p><p class="eat-price">' + entry.price + '</p><p>' + (biteNotes[entry.id] ?? entry.opening) +
-      '</p><div class="stop-links">' + officialLinks(pointLink(entry), "Как дойти") + source + marker + '</div></article>';
+      '</p><div class="stop-links">' + officialLinks(pointLink(entry), "Как дойти") + source + marker + '</div>' + reviewMarkup(entry.id) + '</article>';
   }).join("");
 }
 
@@ -203,6 +208,7 @@ function renderRoute() {
       '<p class="spec">' + info.address + ' · метро / МЦК «' + info.metro + '»</p>',
       '<p class="spec">' + info.opening + '</p><div class="stop-links">' + mapLink + sourceLink +
       (map ? '<button class="map-jump" type="button" data-point="' + id + '">На карте ↑</button>' : '') + '</div>',
+      reviewMarkup(id),
       '<label class="check visit-check"><input type="checkbox" data-visited="' + id + '"' + (isVisited ? " checked" : "") + '> Посетили</label>',
       '</div></details></li>'
     ].join("");
@@ -212,13 +218,15 @@ function renderRoute() {
     '<div class="route-header"><p class="route-meta">День ' + (state.day + 1) + (date ? ' · ' + dateFormatter.format(date) : '') + '</p>',
     '<h3>' + day.title + '</h3><p class="route-sub">' + day.subtitle + '</p>',
     '<ul class="route-facts"><li>' + day.hours + '</li><li>' + day.walk + '</li><li>' + day.rides.join("–") + ' поездки</li></ul></div>',
+    '<div class="rail-route" id="rail-first"></div>',
     '<p class="route-intro">' + day.intro + '</p>',
     '<p class="notice">' + (warning ? '<strong>' + warning + '</strong> ' : '') + day.tip + '</p>',
     '<details class="field-notes"><summary>Если мало времени или испортилась погода</summary><dl><div><dt>Короткий вариант</dt><dd>' + short +
     '</dd></div><div><dt>Плохая погода</dt><dd>' + wet + '</dd></div><div><dt>На месте</dt><dd>' + practical + '</dd></div></dl></details>',
     '<div class="progress-box"><span id="route-progress"></span><progress id="route-meter" aria-label="Посещённые остановки" max="' + day.stops.length +
     '" value="0"></progress><a href="#food-map">Еда и магазины ↓</a></div>',
-    '<ol class="route-list">' + stops + '</ol>'
+    '<ol class="route-list">' + stops + '</ol>',
+    '<div class="rail-route" id="rail-last"></div>'
   ].join("");
   const first = byId("stop-" + (state.selected ?? day.stops[0][0]));
   if (first) first.open = true;
@@ -245,10 +253,12 @@ function renderBudget() {
   const bed = hostel.checked ? [1000 * nights, 1800 * nights] : [0, 0];
   const row = (label, amount) => '<div><dt>' + label + '</dt><dd>' + amount + '</dd></div>';
   byId("budget-label").textContent = state.length + (state.length === 5 ? " дней" : " дня") + " · на человека";
-  byId("budget-total").textContent = priceRange(meals[0] + transitLow + tickets + bed[0], meals[1] + transitHigh + tickets + bed[1]);
+  const trains = railBudget();
+  byId("budget-total").textContent = priceRange(meals[0] + transitLow + trains + tickets + bed[0], meals[1] + transitHigh + trains + tickets + bed[1]);
   byId("budget-lines").innerHTML =
     row("Еда", priceRange(...meals)) +
     row("Городской транспорт", priceRange(transitLow, transitHigh)) +
+    row("Электрички туда и обратно", priceRange(trains)) +
     row("Основные музейные билеты", priceRange(tickets)) +
     (hostel.checked ? row(nights === 4 ? "Хостел, 4 ночи" : "Хостел, " + nights + " ночи", priceRange(...bed)) : "");
   byId("budget-note").textContent = hostel.checked ?
@@ -352,6 +362,10 @@ function updateMarkerPositions() {
 }
 
 function mapGroups() {
+  if (state.mapMode === "reviews") {
+    const points = Object.keys(foodReviews).map((id) => ({ ...place(id), number: null }));
+    return [{ day: getDay(), points, index: state.day }];
+  }
   const entries = state.mapMode === "trip" ? getActiveDays() : [getDay()];
   return entries.map((day) => ({ day, points: stopsForDay(day), index: state.schedule.indexOf(day.id) }));
 }
@@ -388,6 +402,13 @@ function updateMap(refit) {
   const style = { interactive: false, lineCap: "round" };
   for (const { day, points: all } of groups) {
     const path = all.filter(({ number }) => number).map(coordinates);
+    if (!path.length) continue;
+    if (state.activeCategories.has("rail")) {
+      const terminal = coordinates(place("railTerminal"));
+      L.polyline([[terminal, path[0]], [path.at(-1), terminal]], {
+        ...style, color: categories.rail.color, opacity: .68, weight: 2, dashArray: "3 7"
+      }).addTo(mapLayer);
+    }
     L.polyline(path, { ...style, color: "#fffdf3", opacity: .9, weight: 6 }).addTo(mapLayer);
     L.polyline(path, { ...style, color: day.color, weight: 3, dashArray: "5 7" }).addTo(mapLayer);
   }
@@ -396,7 +417,7 @@ function updateMap(refit) {
     const numbered = Boolean(point.number);
     const size = numbered ? 34 : 24;
     const icon = L.divIcon({
-      className: numbered ? "map-pin" : "map-pin optional-pin",
+      className: "map-pin" + (numbered ? "" : " optional-pin") + (numbered && point.category === "brandt" ? " brandt-pin" : ""),
       html: numbered ? String(state.mapMode === "trip" ? point.index + 1 : point.number) : category.symbol,
       iconSize: [size, size], iconAnchor: [size / 2, size / 2], popupAnchor: [0, -size / 2]
     });
@@ -407,6 +428,9 @@ function updateMap(refit) {
     popup.innerHTML = "<strong>" + point.name + "</strong><p>" + point.price + "</p><p>" + point.address + "</p>" +
       (state.mapMode === "trip" && numbered ? "<p>День " + (point.index + 1) + " · " + point.dayName + "</p>" : "") +
       officialLinks(pointLink(point), "В Яндекс Картах");
+    if (foodReviews[point.id]) {
+      popup.insertAdjacentHTML("beforeend", '<p>' + officialLinks(videoLink(foodReviews[point.id]), "Фрагмент обзора") + '</p>');
+    }
     if (numbered) {
       const action = document.createElement("button");
       action.type = "button";
@@ -425,6 +449,8 @@ function updateMap(refit) {
 
 function revealMarker(id) {
   const info = place(id);
+  const inCurrentView = mapGroups().some(({ points }) => points.some((point) => point.id === id));
+  if (!inCurrentView) setMapMode(info.category === "brandt" ? "reviews" : "day");
   if (freeMap.checked && !info.free) freeMap.checked = false;
   state.activeCategories.add(info.category);
   filterControls.querySelector('[data-category="' + info.category + '"]').setAttribute("aria-pressed", "true");
@@ -442,6 +468,7 @@ function changeDay(index) {
   state.selected = null;
   updateControls();
   renderRoute();
+  renderCommute();
   renderCatalog();
   renderFood();
   updateMap(true);
@@ -471,9 +498,9 @@ function printPlan() {
       return '<li><strong>' + time + ' · ' + point.name + '</strong> (' + duration + ', ' + point.price +
         ')<br>' + transport + '. ' + point.address + '<br>' + description + '</li>';
     }).join("");
-    const nearby = day.bites.map(place).filter(({ category }) => category === "food" || category === "groceries");
+    const nearby = day.bites.map(place).filter(foodPoint);
     return '<article><h2>День ' + (index + 1) + ' · ' + day.title + (date ? ' · ' + dateFormatter.format(date) : '') +
-      '</h2><p>' + (warning ? warning + " " : "") + day.tip + '</p><ol>' + list +
+      '</h2><p>' + (warning ? warning + " " : "") + day.tip + '</p>' + printableRail(index) + '<ol>' + list +
       '</ol><p><strong>Еда по пути.</strong> ' + nearby.map((point) => point.name + ' (' + point.address + ')').join("; ") + '.</p></article>';
   }).join("");
   byId("print-plan").innerHTML = '<h1>Москва пешком</h1><p>Бюджет на человека — ' + byId("budget-total").textContent + '.</p>' + itinerary;
@@ -548,7 +575,7 @@ filterControls.addEventListener("click", (event) => {
   button.setAttribute("aria-pressed", enabled);
   updateMap(false);
 });
-dateInput.addEventListener("change", () => { updateControls(); renderRoute(); renderBudget(); });
+dateInput.addEventListener("change", () => { updateControls(); renderRoute(); renderCommute(); renderBudget(); });
 freeMap.addEventListener("change", () => updateMap(false));
 route.addEventListener("change", (event) => {
   const { visited: id } = event.target.dataset;
@@ -569,13 +596,23 @@ byId("packing-list").addEventListener("change", (event) => {
 document.querySelector(".map-modes").addEventListener("click", (event) => {
   const button = event.target.closest("[data-map-mode]");
   if (!button) return;
-  state.mapMode = button.dataset.mapMode;
-  button.parentElement.querySelectorAll("button").forEach((item) => item.setAttribute("aria-pressed", item === button));
-  byId("map-help").innerHTML = '<span class="dash" aria-hidden="true"></span> ' + (state.mapMode === "trip" ?
-    "Цифры и цвет обозначают день поездки. Нажмите на точку, чтобы перейти к остановке." :
-    "Цифры показывают порядок остановок. Маленькие значки отмечают места рядом.");
-  updateMap(true);
+  setMapMode(button.dataset.mapMode);
 });
+
+function setMapMode(mode) {
+  state.mapMode = mode;
+  if (mode === "reviews") {
+    state.activeCategories.add("brandt");
+    filterControls.querySelector('[data-category="brandt"]').setAttribute("aria-pressed", "true");
+    freeMap.checked = false;
+  }
+  document.querySelectorAll("[data-map-mode]").forEach((item) => item.setAttribute("aria-pressed", item.dataset.mapMode === mode));
+  const help = mode === "reviews" ? "▶ — все места из обзоров. Откройте точку, чтобы увидеть ссылку на выпуск." :
+    (mode === "trip" ? "Цвет и номер обозначают день поездки." : "Цифры показывают порядок остановок.") +
+    " ↔ — вокзал. Синие линии схематично показывают дорогу до него.";
+  byId("map-help").innerHTML = (mode === "reviews" ? "" : '<span class="dash" aria-hidden="true"></span> ') + help;
+  updateMap(true);
+}
 for (const section of [route, byId("eats-grid")]) {
   section.addEventListener("click", (event) => {
     const button = event.target.closest("[data-point]");
@@ -627,5 +664,7 @@ byId("share").addEventListener("click", async () => {
   }
 });
 
+byId("closed-review-links").innerHTML = officialLinks(closedReview.video, "Фрагмент обзора") + " · " + officialLinks(closedReview.source, "Статус заведения");
+setupCommute();
 changeDay(state.day);
 renderBudget();
