@@ -77,7 +77,8 @@ allRoutes.find(({ id }) => id === "yards").bites.push("shawPokr");
 allRoutes.find(({ id }) => id === "foodwalk").bites.push("birTver");
 allRoutes.find(({ id }) => id === "novodevichy").bites.push("trubaK");
 
-function foodPoint({ category }) {
+function foodPoint({ category, id }) {
+  if (category === "personal") return ["hot", "snack", "store"].includes(storedWalk.points.get(id)?.kind);
   return category === "food" || category === "groceries" || category === "brandt";
 }
 

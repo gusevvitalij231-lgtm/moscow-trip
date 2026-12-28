@@ -51,7 +51,16 @@ function formatTime(mins) {
 }
 
 function railDurations(day) {
-  return commuteEstimates[day.id];
+  const original = commuteEstimates[day.id];
+  if (!day.stops.length) return [0, 0];
+  if (!day.edited) return original;
+  const template = routeById.get(day.id).stops;
+  const terminal = place("railTerminal");
+  const first = day.stops[0][0];
+  const last = day.stops.at(-1)[0];
+  return [first === template[0][0] ? original[0] : travelEstimate(terminal, place(first)),
+    last === template.at(-1)[0] ? original[1] : travelEstimate(place(last), terminal)];
+
 }
 
 function commuteSummary(index = state.day) {
@@ -61,15 +70,15 @@ function commuteSummary(index = state.day) {
   const cityArrival = timeAsMinutes(plan.moscow);
   const trainDeparture = timeAsMinutes(plan.departure);
   const homeArrival = timeAsMinutes(plan.home);
-  const firstStop = timeAsMinutes(day.stops[0][1]);
-  const recommendedMorning = firstStop - outbound;
-  const plannedFinish = timeAsMinutes(day.hours.split("–")[1]);
+  const firstStop = timeAsMinutes(day.stops[0]?.[1]);
+  const recommendedMorning = firstStop === null ? null : Math.max(0, firstStop - outbound);
+  const plannedFinish = day.endMinutes ?? timeAsMinutes(day.hours.split("–")[1]);
   const stationTime = trainDeparture === null ?
     timeAsMinutes(railway.defaultStationTarget) : Math.max(0, trainDeparture - railway.stationBuffer);
   const latestLeave = Math.max(0, stationTime - inbound);
   const validReturn = trainDeparture !== null && homeArrival !== null && homeArrival > trainDeparture && homeArrival < railway.cutoff;
   const warnings = [];
-  if (cityArrival !== null && cityArrival > recommendedMorning) {
+  if (recommendedMorning !== null && cityArrival !== null && cityArrival > recommendedMorning) {
     warnings.push("С таким прибытием начните прогулку примерно в " + formatTime(Math.min(1439, cityArrival + outbound)) + " или пропустите первую остановку.");
   }
   if (homeArrival !== null && homeArrival >= railway.cutoff) {
@@ -103,14 +112,18 @@ function renderCommute() {
   }
   const terminal = place("railTerminal");
   const day = getDay();
-  const first = place(day.stops[0][0]);
-  const last = place(day.stops.at(-1)[0]);
-  byId("rail-first").innerHTML = '<strong>Старт · Ленинградский вокзал</strong><p>Планируйте прибытие в Москву к ' +
-    formatTime(train.recommendedMorning) + ' или раньше. До первой точки заложите до ' + train.outbound +
-    ' мин с пересадками.</p>' + officialLinks(transitLink(terminal, first), "От вокзала к первой остановке");
-  byId("rail-last").innerHTML = '<strong>Финиш · возвращение на Ленинградский</strong><p>От последней точки до вокзала до ' +
+  const first = day.stops.length ? place(day.stops[0][0]) : null;
+  const last = day.stops.length ? place(day.stops.at(-1)[0]) : null;
+  byId("rail-first").innerHTML = first ? '<strong>Старт · Ленинградский вокзал</strong><p>Планируйте прибытие в Москву к ' +
+    formatTime(train.recommendedMorning) + ' или раньше. До первой точки заложите около ' + train.outbound +
+    ' мин.</p>' + officialLinks(transitLink(terminal, first), "От вокзала к первой остановке") :
+    '<strong>Старт · Ленинградский вокзал</strong><p>Добавьте остановку, чтобы увидеть время в пути.</p>';
+  byId("rail-last").innerHTML = last ? '<strong>Финиш · возвращение на Ленинградский</strong><p>От последней точки до вокзала около ' +
     train.inbound + ' мин. Цель — быть на вокзале к ' + formatTime(train.stationTime) + '.</p>' +
-    officialLinks(transitLink(last, terminal), "От последней остановки к вокзалу");
+    officialLinks(transitLink(last, terminal), "От последней остановки к вокзалу") :
+    '<strong>Финиш · Ленинградский вокзал к ' + formatTime(train.stationTime) + '</strong>';
+  renderRailPicker();
+  renderWalk();
 }
 
 function transitLink(from, to) {
@@ -140,6 +153,7 @@ function setupCommute() {
     const current = { ...savedTrains[key] };
     if (timeAsMinutes(value) === null) delete current[field];
     else current[field] = value;
+    if (field === "moscow") delete current.outStart;
     savedTrains[key] = current;
     saveLocal("moscow-commute", savedTrains);
     renderCommute();
@@ -150,9 +164,10 @@ function setupCommute() {
 
 function printableRail(index) {
   const train = commuteSummary(index);
-  const returnText = train.validReturn ? "Выбранный обратный поезд " + train.plan.departure + " → " + train.plan.home + "." :
+  const returnText = train.validReturn ? "Выбранный обратный поезд " + train.plan.departure + " → " + train.plan.home + " в Подсолнечную." :
     "Подберите обратную электричку с прибытием в Подсолнечную до 23:00.";
-  return '<p><strong>Электричка.</strong> Ленинградский вокзал, Комсомольская площадь, 3. Прибытие в Москву к ' +
-    formatTime(train.recommendedMorning) + ', выезд с последней точки не позже ' + formatTime(train.latestLeave) + '. ' +
-    returnText + '</p>';
+  const travel = train.recommendedMorning === null ? 'Обратно на вокзал к ' + formatTime(train.stationTime) + '. ' :
+    'Прибытие в Москву к ' + formatTime(train.recommendedMorning) + ', выезд с последней точки не позже ' +
+    formatTime(train.latestLeave) + '. ';
+  return '<p><strong>Электричка.</strong> Ленинградский вокзал, Комсомольская площадь, 3. ' + travel + returnText + '</p>';
 }

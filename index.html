@@ -8,15 +8,19 @@
   <title>Москва пешком — маршруты на 3–5 дней</title>
   <link rel="stylesheet" href="vendor/leaflet.css">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="atlas.css?v=commute">
+  <link rel="stylesheet" href="atlas.css?v=walk">
   <script defer src="vendor/leaflet.js"></script>
   <script defer src="places.js"></script>
   <script defer src="routes.js"></script>
   <script defer src="spots.js"></script>
-  <script defer src="food-reviews.js"></script>
-  <script defer src="daytrips.js"></script>
-  <script defer src="commute.js"></script>
-  <script defer src="app.js?v=commute"></script>
+  <script defer src="food-reviews.js?v=walk"></script>
+  <script defer src="daytrips.js?v=walk"></script>
+  <script defer src="commute.js?v=walk"></script>
+  <script defer src="field-data.js"></script>
+  <script defer src="rail-timetable.js"></script>
+  <script defer src="rail-picker.js"></script>
+  <script defer src="walk.js"></script>
+  <script defer src="app.js?v=walk"></script>
 </head>
 <body>
   <a class="skip" href="#plan">К маршрутам</a>
@@ -25,6 +29,7 @@
       <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">✦</span> Москва пешком</a>
       <nav aria-label="Разделы сайта">
         <a href="#plan">Маршруты</a>
+        <a href="#on-foot">Я в Москве</a>
         <a href="#rail">Электрички</a>
         <a href="#food-map">Еда и магазины</a>
         <a href="#budget">Бюджет</a>
@@ -61,6 +66,20 @@
       <div id="themes" class="themes" role="group" aria-label="Сценарии поездки"></div>
       <div class="day-heading"><div><h3>Дни поездки</h3><span>Любой день можно заменить. <a href="#explore">Выбрать маршрут из каталога ↓</a></span></div><button class="outline" type="button" id="print-plan-button">Печать плана</button></div>
       <div class="day-tabs" id="days" role="group" aria-label="Выбор дня поездки"></div>
+      <section class="walk-card" id="on-foot" aria-labelledby="walk-title">
+        <div class="walk-heading"><div><p class="eyebrow" id="walk-day"></p><h3 id="walk-title">Я в Москве</h3></div>
+          <div class="walk-actions"><button type="button" class="outline" data-new-place>＋ Новое место</button><button type="button" class="outline" id="walk-locate">Где я</button></div>
+        </div>
+        <p class="walk-location" id="walk-location" role="status"></p>
+        <div class="walk-grid"><div id="walk-next"></div><div id="walk-rail"></div></div>
+        <div class="walk-footer"><a href="#food-map" id="walk-food">Найти ближайшую еду ↓</a><a href="#map" id="walk-help">Туалеты, входы и места погреться ↓</a></div>
+        <details class="walk-offline">
+          <summary>Скачать день для офлайна</summary>
+          <p>В файл попадут остановки, адреса, ориентиры у метро и выбранные электрички. Можно вложить до четырёх билетов PDF или изображений. Файлы остаются у вас на устройстве.</p>
+          <label>Билеты <input id="walk-tickets" type="file" multiple accept="application/pdf,image/jpeg,image/png"></label>
+          <button type="button" class="outline" id="walk-download">Скачать этот день</button><p id="walk-download-status" role="status"></p>
+        </details>
+      </section>
       <section class="rail-card" id="rail" aria-labelledby="rail-title">
         <div class="rail-head">
           <div><p class="eyebrow">Пригородная электричка · <span id="commute-day"></span></p><h3 id="rail-title">Подсолнечная ↔ Ленинградский вокзал</h3><p>Каждый день начинайте и заканчивайте в Москве у «Комсомольской». На обратном рейсе проверьте остановку «Подсолнечная» и время прибытия до 23:00.</p></div>
@@ -70,6 +89,20 @@
           <p>Выезжайте с последней точки к <strong id="train-latest"></strong></p>
           <p>Будьте на Ленинградском к <strong id="train-vokzal"></strong></p>
         </div>
+        <details class="rail-editor" id="rail-picker">
+          <summary>Выбрать электричку на дату</summary>
+          <p id="rail-picker-status" role="status"></p>
+          <div class="rail-pick-grid">
+            <label>В Москву <select id="rail-pick-out" disabled></select></label>
+            <label>Обратно · до 23:00 <select id="rail-pick-back" disabled></select></label>
+          </div>
+          <form id="rail-paste-form">
+            <label>Добавить рейс из расписания <select id="rail-paste-direction"><option value="back">Обратно</option><option value="out">В Москву</option></select></label>
+            <label>Два времени с сайта расписания <input id="rail-paste-time" placeholder="21:07 → 22:30" maxlength="80" required></label>
+            <button type="submit" class="outline">Сохранить рейс</button>
+          </form>
+          <p id="rail-paste-status" role="status"></p>
+        </details>
         <details class="rail-editor"><summary>Ввести время выбранной электрички</summary>
           <form id="train-times" aria-label="Время выбранных поездов">
             <label>Прибытие в Москву <input type="time" data-train-time="moscow"></label>
@@ -99,8 +132,11 @@
             <button type="button" data-map-mode="day" aria-pressed="true">Выбранный день</button>
             <button type="button" data-map-mode="trip" aria-pressed="false">Вся поездка</button>
             <button type="button" data-map-mode="reviews" aria-pressed="false">▶ По Брандту</button>
+            <button type="button" data-map-mode="services" aria-pressed="false">Полезные точки</button>
+            <button type="button" data-map-mode="personal" aria-pressed="false">Мои места</button>
           </div>
           <div id="map" aria-label="Интерактивная карта с остановками"></div>
+          <div id="map-pick" class="map-pick" hidden><span role="status">Нажмите на карту, чтобы поставить свою точку.</span><button type="button" class="outline" id="map-pick-cancel">Отмена</button></div>
           <div class="map-help" id="map-help"><span class="dash" aria-hidden="true"></span> Цифры показывают порядок остановок. ↔ — вокзал. Синие линии схематично показывают дорогу до него.</div>
           <div class="map-filters">
             <div id="filters" class="filters" role="group" aria-label="Слои карты"></div>
@@ -132,6 +168,14 @@
         <button type="button" class="filter" data-food-kind="food" aria-pressed="false">Кафе и столовые</button>
         <button type="button" class="filter" data-food-kind="groceries" aria-pressed="false">Супермаркеты</button>
         <button type="button" class="filter reviews-filter" data-food-kind="brandt" aria-pressed="false">▶ Макс Брандт</button>
+      </div>
+      <div class="quick-food" aria-label="Фильтры блюд">
+        <label>Цена позиции до <select id="food-cap"><option value="">Любая</option><option value="250">250 ₽</option><option value="350">350 ₽</option><option value="500">500 ₽</option><option value="700">700 ₽</option></select></label>
+        <label>Что ищем <select id="food-style"><option value="">Всё</option><option value="hot">Горячая еда</option><option value="snack">Перекус навынос</option><option value="store">Супермаркет</option></select></label>
+        <label>Пешком от ориентира <select id="food-walk"><option value="">Любое время</option><option value="5">До 5 мин</option><option value="10">До 10 мин</option><option value="20">До 20 мин</option></select></label>
+        <label class="check"><input type="checkbox" id="food-open"> Открыто по графику сейчас</label>
+        <button type="button" class="outline" id="food-location">Считать от меня</button>
+        <p id="food-origin" role="status"></p>
       </div>
       <div class="eats-grid" id="eats-grid"></div>
       <details class="review-archive" id="review-archive" hidden>
@@ -183,6 +227,29 @@
       </details>
     </section>
   </main>
+
+  <dialog id="place-dialog" aria-labelledby="place-dialog-title">
+    <form id="place-form">
+      <div class="walk-heading"><h2 id="place-dialog-title">Новое место</h2><button id="place-close" type="button" class="outline">Закрыть</button></div>
+      <label>Название <input required maxlength="80" name="title"></label>
+      <label>Адрес или ориентир <input maxlength="140" name="address" placeholder="Улица, дом или вход в парк"></label>
+      <label>Тип <select name="kind"><option value="visit">Место для прогулки</option><option value="hot">Горячая еда</option><option value="snack">Перекус</option><option value="store">Супермаркет</option><option value="service">Полезная точка</option></select></label>
+      <div class="place-fields">
+        <label>Широта <input required name="lat" type="number" min="-90" max="90" step="any" inputmode="decimal"></label>
+        <label>Долгота <input required name="lng" type="number" min="-180" max="180" step="any" inputmode="decimal"></label>
+      </div>
+      <div class="walk-actions"><button type="button" class="outline" id="place-gps">Моя геопозиция</button><button type="button" class="outline" id="place-map">Выбрать на карте</button></div>
+      <div class="place-fields">
+        <label>Время на месте, мин <input name="minutes" type="number" min="5" max="180" value="30" required></label>
+        <label>Цена за позицию, ₽ <input name="price" type="number" min="0" max="99999" placeholder="По желанию"></label>
+      </div>
+      <label>Заметка: вход, часы, что взять <textarea name="note" maxlength="300" rows="2"></textarea></label>
+      <label class="check"><input type="checkbox" name="include" checked> Добавить к выбранному дню</label>
+      <p class="fine">Свои места и правки дня сохраняются в этом браузере.</p>
+      <p id="place-status" role="status"></p>
+      <button type="submit" class="primary" id="place-save">Сохранить место</button>
+    </form>
+  </dialog>
 
   <section id="print-plan" aria-label="План для печати"></section>
   <footer class="footer"><div class="wrap"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">✦</span> Москва пешком</a><a href="#top">Наверх ↑</a></div></footer>
